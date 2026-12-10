@@ -9,7 +9,7 @@ npm install
 npm run start:dev
 ```
 
-`GET /health` returns `{"status":"ok"}`. Send one event object per `POST /decide` request. Keep the same `session_id` throughout a night; use a new ID to start a separate session.
+`GET /` displays the welcome page. `GET /health` returns `{"status":"ok"}`. Send one event object per `POST /decide` request. Keep the same `session_id` throughout a night; use a new ID to start a separate session.
 
 ## Current implementation
 
