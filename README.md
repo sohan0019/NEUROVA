@@ -1,37 +1,111 @@
 # Night Watch
 
-NestJS HTTP service for the Night Watch problem.
+Night Watch is a NestJS API for evaluating banking events against a session's active fraud rules. It returns a decision with reason codes, matched rules, and relevant facts.
 
-## Run locally
+## Technology stack
+
+- Node.js and TypeScript
+- NestJS with the Express HTTP adapter
+- In-memory session, account, rules, hold, and event state
+- Deterministic rule-language compiler and evaluator
+- Render web service deployment
+
+The service does not require a database or external API key. Session data is held in process memory and is cleared if the service restarts.
+
+## Features
+
+- `POST /decide` accepts one event per request.
+- `GET /health` reports service health.
+- `GET /` serves a welcome page with endpoint information and a live health indicator.
+- Session isolation, event validation, ordered processing, gap timeout, and duplicate response handling.
+- Rule updates, built-in facts, history features, ledger updates, holds, hold capacity, analyst verdicts, and account freezes.
+- English rule text is compiled using the constrained language and keyword table in the official rule-language guide. This is deterministic parsing; it is not a general-purpose English or AI model.
+
+## Requirements
+
+- Node.js 20 or newer
+- npm
+
+## Local setup and run
+
+From the project directory:
 
 ```sh
-npm install
+npm ci
 npm run start:dev
 ```
 
-`GET /` displays the welcome page. `GET /health` returns `{"status":"ok"}`. Send one event object per `POST /decide` request. Keep the same `session_id` throughout a night; use a new ID to start a separate session.
+The service listens on `http://localhost:3000` by default. Set the `PORT` environment variable to use another port.
 
-## Current implementation
+For a production build:
 
-The service has per-session in-memory state, request validation, sequence buffering with a gap timeout, duplicate response caching, ruleset updates, ledger/hold/freeze handling, analyst verdicts, and the keyword-table built-in facts and history features.
+```sh
+npm run build
+npm run start:prod
+```
 
-Rule text compilation follows the constrained language in the rule-language guide. It maps the documented fields, built-in facts, history features, operators, outcomes, and spoken group markers; it is not a general-purpose English parser. Ambiguous bare mixtures of `and` and `or` are rejected rather than guessed. The tests include the official Night 0 rule wording and mappings for every documented fact and history feature.
+## API usage
 
-## Run the checks
+### `GET /`
+
+Opens the Night Watch welcome page.
+
+### `GET /health`
+
+Returns:
+
+```json
+{"status":"ok"}
+```
+
+### `POST /decide`
+
+Send one event object as JSON with `Content-Type: application/json`. Begin a session with `SESSION_START`, then send events with increasing `seq` values and the same `session_id`. The event schemas and a complete sample night are in `test/fixtures/Night_Watch_Night_0.json`.
+
+Example response for a non-money event:
+
+```json
+{
+  "decision": "ACK",
+  "reason_codes": ["NONE"],
+  "matched_rules": [],
+  "actions": []
+}
+```
+
+## Tests
 
 ```sh
 npm run test:backend
 npm run test:night0
 ```
 
-`test:backend` builds the service and runs the behavior and rule-language tests. `test:night0` builds the service, replays the complete `test/fixtures/Night_Watch_Night_0.json` fixture through the backend service, sends the out-of-order wave in its specified order (seq 4 before seq 3), and compares every returned status and response body with the fixture. It does not open a network HTTP connection.
+`test:backend` builds the service and runs backend behavior, rule-language, fact mapping, and feature mapping checks. `test:night0` replays the full Night 0 fixture, including its out-of-order wave, and compares each returned status and body with the fixture. The replay calls the backend service in process; it does not make HTTP network requests.
 
-## Before submission
+## Deployment
 
-- Run `npm run test:night0` and confirm every Night 0 response matches `body`.
-- Exercise out-of-order and duplicate events, invalid requests, funds, holds/verdicts, freezes, and internal transfers.
-- Push the final code to GitHub and note the deployed commit hash.
-- Deploy one continuously running instance and check its public `/health` and `/decide` URLs.
-- Submit the public HTTPS base URL, repository, deployed commit hash, and explanation video using the contest form.
+The current hosted service is [https://neurova-6iqm.onrender.com](https://neurova-6iqm.onrender.com). Its health endpoint is [https://neurova-6iqm.onrender.com/health](https://neurova-6iqm.onrender.com/health).
 
-The API keeps state in memory, so keep the instance up for the full evaluation window and avoid running multiple unsynchronized instances.
+Render build command:
+
+```sh
+npm ci && npm run build
+```
+
+Render start command:
+
+```sh
+npm run start:prod
+```
+
+Run one instance because session state is stored in memory. Restarting or scaling to a separate instance does not preserve or share that state.
+
+## AI models and development tools
+
+- **AI assistance during development:** OpenAI ChatGPT/Codex assisted with code drafting, explanations, debugging, and documentation.
+- **AI model used by the running service:** None. Runtime rule compilation and evaluation use deterministic TypeScript code; the service does not call an LLM or AI API.
+- **Development and delivery tools:** Visual Studio Code, Postman, GitHub, and Render.
+
+## Credits
+
+The Night Watch problem statement, rule-language guide, and Night 0 sample fixture are from the Byte City AI Hackathon materials. Development assistance was provided by OpenAI ChatGPT/Codex.
